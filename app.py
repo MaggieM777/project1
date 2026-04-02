@@ -50,7 +50,7 @@ def generate_sample_data(num_cascades, time_points):
         data[f'Каскада {i}'] = base_voltage + trend + noise
     
     df = pd.DataFrame(data)
-    df['Време'] = time
+    df.insert(0, 'Време', time)  # Добавяне на колоната 'Време' на първа позиция
     return df
 
 # Функция за зареждане на CSV
@@ -138,56 +138,68 @@ with tab2:
     st.subheader("📊 Таблица с данни")
     
     # Опции за показване на таблицата
-    show_rows = st.slider("Брой редове за показване:", 5, len(df), 10)
-    
-    # Форматиране на таблицата
-    display_df = df.copy()
-    if 'Време' in display_df.columns:
-        display_df['Време'] = display_df['Време'].round(2)
-    
-    st.dataframe(
-        display_df.head(show_rows),
-        use_container_width=True,
-        height=400
-    )
-    
-    # Бутон за изтегляне на данни
-    csv = df.to_csv(index=False)
-    st.download_button(
-        label="📥 Изтегли данните като CSV",
-        data=csv,
-        file_name=f"cascade_voltages_{datetime.datetime.now().strftime('%Y%m%d_%H%M%S')}.csv",
-        mime="text/csv"
-    )
+    if len(df) > 0:
+        show_rows = st.slider("Брой редове за показване:", 5, min(50, len(df)), min(10, len(df)))
+        
+        # Форматиране на таблицата
+        display_df = df.copy()
+        if 'Време' in display_df.columns:
+            display_df['Време'] = display_df['Време'].round(2)
+        
+        st.dataframe(
+            display_df.head(show_rows),
+            use_container_width=True,
+            height=400
+        )
+        
+        # Бутон за изтегляне на данни
+        csv = df.to_csv(index=False)
+        st.download_button(
+            label="📥 Изтегли данните като CSV",
+            data=csv,
+            file_name=f"cascade_voltages_{datetime.datetime.now().strftime('%Y%m%d_%H%M%S')}.csv",
+            mime="text/csv"
+        )
+    else:
+        st.warning("Няма данни за показване")
 
 with tab3:
     st.subheader("📐 Статистически анализ")
     
-    col1, col2 = st.columns(2)
-    
-    with col1:
-        st.write("**Основни статистики:**")
-        stats_df = df.describe()
-        if 'Време' in stats_df.columns:
-            stats_df = stats_df.drop('Време')
-        st.dataframe(stats_df.round(2), use_container_width=True)
-    
-    with col2:
-        st.write("**Анализ на отклоненията:**")
+    if len(df) > 0:
+        col1, col2 = st.columns(2)
         
-        for column in df.columns:
-            if column != 'Време':
-                mean_val = df[column].mean()
-                std_val = df[column].std()
-                max_dev = df[column].max() - mean_val
-                min_dev = mean_val - df[column].min()
-                
-                st.write(f"**{column}:**")
-                st.write(f"📊 Средно: {mean_val:.1f} V")
-                st.write(f"📈 Стандартно отклонение: {std_val:.2f} V")
-                st.write(f"⬆️ Макс. отклонение нагоре: {max_dev:.1f} V")
-                st.write(f"⬇️ Макс. отклонение надолу: {min_dev:.1f} V")
-                st.markdown("---")
+        with col1:
+            st.write("**Основни статистики:**")
+            # Създаване на статистики само за числовите колони (без 'Време')
+            numeric_cols = df.select_dtypes(include=[np.number]).columns.tolist()
+            if 'Време' in numeric_cols:
+                numeric_cols.remove('Време')
+            
+            if numeric_cols:
+                stats_df = df[numeric_cols].describe().round(2)
+                st.dataframe(stats_df, use_container_width=True)
+            else:
+                st.warning("Няма числови данни за анализ")
+        
+        with col2:
+            st.write("**Анализ на отклоненията:**")
+            
+            for column in df.columns:
+                if column != 'Време' and pd.api.types.is_numeric_dtype(df[column]):
+                    mean_val = df[column].mean()
+                    std_val = df[column].std()
+                    max_dev = df[column].max() - mean_val
+                    min_dev = mean_val - df[column].min()
+                    
+                    st.write(f"**{column}:**")
+                    st.write(f"📊 Средно: {mean_val:.1f} V")
+                    st.write(f"📈 Стандартно отклонение: {std_val:.2f} V")
+                    st.write(f"⬆️ Макс. отклонение нагоре: {max_dev:.1f} V")
+                    st.write(f"⬇️ Макс. отклонение надолу: {min_dev:.1f} V")
+                    st.markdown("---")
+    else:
+        st.warning("Няма данни за статистически анализ")
 
 # Footer
 st.markdown("---")
